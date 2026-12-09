@@ -306,4 +306,37 @@ const skip = Number(major) < 20
       ['["\\u0002","\\u001f","hello",":"," ","\\u001f","world"]']
     )
   })
+
+  describe('Overlay commands', () => {
+    ok(
+      'fmt preserves comments and indentation',
+      '# header\nroot:\n    child: 1   # keep\n',
+      ['fmt'],
+      ['# header\nroot:\n    child: 1   # keep\n']
+    )
+    ok(
+      'lint accepts anchors, aliases and merge keys',
+      'b: &b\n  x: 1\nc: *b\nm:\n  <<: *b\n  y: 2\n',
+      ['lint'],
+      []
+    )
+    fail(
+      'lint rejects duplicate keys',
+      'a: 1\na: 2\n',
+      ['lint'],
+      [{ name: 'UserError' }]
+    )
+    fail(
+      'fmt rejects malformed input',
+      'param: value:\n',
+      ['fmt'],
+      [{ name: 'UserError' }]
+    )
+    fail(
+      'overlay requires a base file',
+      '',
+      ['overlay'],
+      [{ name: 'UserError' }]
+    )
+  })
 })

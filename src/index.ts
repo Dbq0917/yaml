@@ -35,6 +35,8 @@ export type {
   ToStringOptions
 } from './options.ts'
 
+export * as overlay from './overlay/index.ts'
+
 export * as CST from './parse/cst.ts'
 export { lex } from './parse/lexer.ts'
 export { LineCounter } from './parse/line-counter.ts'

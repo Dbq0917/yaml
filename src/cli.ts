@@ -11,6 +11,13 @@ import type { Document } from './doc/Document.ts'
 import { prettifyError } from './errors.ts'
 import type { visitor } from './visit.ts'
 import { visit } from './visit.ts'
+import {
+  formatDiagnostic,
+  readLayers
+} from './overlay/io.ts'
+import { mergeLayers } from './overlay/merge.ts'
+import { parseLayers } from './overlay/parse.ts'
+import { preserveStringify } from './overlay/preserve.ts'
 
 export const help: string = `\
 yaml: A command-line YAML processor and inspector
@@ -21,6 +28,9 @@ Usage:
   yaml          Process a YAML stream, outputting it as YAML
   yaml cst      Parse the CST of a YAML stream
   yaml lex      Parse the lexical tokens of a YAML stream
+  yaml fmt      Re-serialize YAML while preserving comments, indentation and key order
+  yaml lint     Validate YAML, reporting every duplicate key and malformed value with line numbers
+  yaml overlay  Merge a base document with ordered overlay files
   yaml valid    Validate a YAML stream, returning 0 on success
 
 Options:
@@ -28,6 +38,10 @@ Options:
   --json, -j    Output JSON.
   --indent 2    Output pretty-printed data, indented by the given number of spaces.
   --merge, -m   Enable support for "<<" merge keys.
+
+Overlay options:
+  --base FILE   Base YAML document; overlays are applied after it in order.
+  --provenance  Also print a JSON provenance report (who overrode whom) to stderr.
 
 Additional options for bare "yaml" command:
   --doc, -d     Output pretty-printed JS Document objects.
@@ -57,11 +71,13 @@ export async function cli(
       args: argv,
       allowPositionals: true,
       options: {
+        base: { type: 'string' },
         doc: { type: 'boolean', short: 'd' },
         help: { type: 'boolean', short: 'h' },
         indent: { type: 'string', short: 'i' },
         merge: { type: 'boolean', short: 'm' },
         json: { type: 'boolean', short: 'j' },
+        provenance: { type: 'boolean' },
         single: { type: 'boolean', short: '1' },
         strict: { type: 'boolean', short: 's' },
         visit: { type: 'string', short: 'v' },
@@ -182,9 +198,76 @@ export async function cli(
       break
     }
 
+    case 'fmt': {
+      const inputs = await readCommandInputs(stdin, args.positionals.slice(1))
+      const report = parseLayers(inputs)
+      for (const diagnostic of report.diagnostics)
+        console.error(formatDiagnostic(diagnostic))
+      if (report.hasErrors)
+        return done(
+          new UserError(UserError.ARGS, 'Cannot format input with parse errors')
+        )
+      for (const layer of report.layers) {
+        console.log(preserveStringify(layer, { indent: indent || 2 }))
+      }
+      return done()
+    }
+
+    case 'lint': {
+      const inputs = await readCommandInputs(stdin, args.positionals.slice(1))
+      const report = parseLayers(inputs)
+      for (const diagnostic of report.diagnostics)
+        console.error(formatDiagnostic(diagnostic))
+      if (report.hasErrors)
+        return done(new UserError(UserError.ARGS, 'Lint failed'))
+      return done()
+    }
+
+    case 'overlay': {
+      const overlayPaths = args.positionals.slice(1)
+      const basePath = opt.base
+      if (!basePath) {
+        return done(
+          new UserError(
+            UserError.ARGS,
+            'overlay requires --base FILE followed by overlay files'
+          )
+        )
+      }
+      const result = mergeLayers(readLayers([basePath, ...overlayPaths]))
+      console.log(
+        preserveStringify(result.baseLayer, { indent: indent || 2 })
+      )
+      for (const diagnostic of result.diagnostics)
+        console.error(formatDiagnostic(diagnostic))
+      if (opt.provenance)
+        console.error(JSON.stringify(result.provenance, null, indent || 2))
+      if (result.diagnostics.some(d => d.severity === 'error'))
+        return done(new UserError(UserError.ARGS, 'Overlay failed'))
+      return done()
+    }
+
     default: {
       const msg = `Unknown command: ${JSON.stringify(mode)}`
       done(new UserError(UserError.ARGS, msg))
     }
   }
+}
+
+async function readCommandInputs(
+  stdin: NodeJS.ReadableStream,
+  paths: string[]
+): Promise<{ name: string; source: string }[]> {
+  if (paths.length > 0) return readLayers(paths)
+  return [{ name: '<stdin>', source: await readStdin(stdin) }]
+}
+
+function readStdin(stream: NodeJS.ReadableStream): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: string[] = []
+    stream.setEncoding('utf-8')
+    stream.on('data', chunk => chunks.push(chunk))
+    stream.on('end', () => resolve(chunks.join('')))
+    stream.on('error', reject)
+  })
 }
