@@ -48,6 +48,17 @@ export {
   stringify
 } from './public-api.ts'
 
+export { getOrigin, mergeLayers, mergeValues, withLabel } from './merge.ts'
+export type {
+  ArrayMergeStrategy,
+  Label,
+  MergeLayer,
+  MergeOptions,
+  MergePath,
+  MergeResult,
+  SourceNode
+} from './merge.ts'
+
 export type { TagId, Tags } from './schema/tags.ts'
 export type { CollectionTag, ScalarTag } from './schema/types.ts'
 export type { YAMLOMap } from './schema/yaml-1.1/omap.ts'

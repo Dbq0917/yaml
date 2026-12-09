@@ -8,6 +8,16 @@
  */
 
 export type { NodeCreator } from './doc/NodeCreator.ts'
+export { getOrigin, mergeLayers, mergeValues, withLabel } from './merge.ts'
+export type {
+  ArrayMergeStrategy,
+  Label,
+  MergeLayer,
+  MergeOptions,
+  MergePath,
+  MergeResult,
+  SourceNode
+} from './merge.ts'
 export { debug, warn } from './log.ts'
 export type { LogLevelId } from './log.ts'
 export { ToJSContext } from './nodes/toJS.ts'

@@ -91,6 +91,43 @@ parse(file)
 //     'https://www.npmjs.com/package/yaml' ] }
 ```
 
+### Merging configurations
+
+For layered configuration (a shared base, per-store overrides, then local
+machine settings), `mergeLayers` deep-merges plain objects field by field at
+every depth, so nested values are overwritten individually instead of being
+replaced wholesale. Arrays follow a selectable strategy: `'replace'` (the
+default), `'append'`, or a custom function receiving both arrays and their
+path. Wrap layers with `withLabel` to get a parallel source tree that records
+which layer supplied every value, queried with `getOrigin`.
+
+```js
+import { getOrigin, mergeLayers, parse, withLabel } from 'yaml'
+
+const base = parse('server:\n  host: 0.0.0.0\n  port: 8080\n')
+const store = parse('server:\n  port: 9090\n')
+const local = parse('server:\n  host: localhost\n')
+
+const { value, sources } = mergeLayers([
+  withLabel('base', base),
+  withLabel('store', store),
+  withLabel('local', local)
+])
+// value.server === { host: 'localhost', port: 9090 }
+getOrigin(sources, ['server', 'port']) // 'store'
+
+// Append instead of replace, per path if needed:
+mergeLayers([withLabel('a', { hosts: ['a'] }), withLabel('b', { hosts: ['b'] })], {
+  arrayStrategy: 'append'
+}).value
+// { hosts: [ 'a', 'b' ] }
+```
+
+Input layers are never mutated and no input references leak into the result.
+When provenance is not needed, `mergeValues([...])` returns just the merged
+value with source tracking disabled. These helpers operate on plain values, so
+the single-document `parse` usage is unchanged.
+
 ### Documents
 
 - [`Document`](https://eemeli.org/yaml/#documents)
