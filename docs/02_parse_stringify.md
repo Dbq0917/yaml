@@ -93,3 +93,9 @@ The serialization of [raw JSON] values is supported.
 As strings in particular may be represented in a number of different styles, the simplest option for the value in question will always be chosen, depending mostly on the presence of escaped or control characters and leading & trailing whitespace.
 
 To create a stream of documents, you may call `YAML.stringify` separately for each document's `value`, and concatenate the documents with the string `...\n` as a separator.
+
+`YAML.stringify()` and `new Document(value)` expand repeated object references by default,
+so that each occurrence is represented independently in the output.
+To use anchors and aliases for repeated objects instead,
+set the [`aliasDuplicateObjects`](#createnode-options) option to `true`.
+Circular references always need anchors and aliases, whichever value that option has.

@@ -132,19 +132,30 @@ export async function cli(
         const parser = new Parser(lineCounter.addNewLine)
         let hasDoc = false
         let reqDocEnd = false
+        let firstError: Error | undefined
         const data: Document[] = []
         for (const tok of parser.parse(source)) composer.next(tok)
-        for (const doc of composer.end(false)) {
+        const docs = composer.end(false)
+        for (let docIndex = 1; docIndex <= docs.length; ++docIndex) {
+          const doc = docs[docIndex - 1]
           if (hasDoc && opt.single) {
             const msg = 'Input stream contains multiple documents'
             return done(new UserError(UserError.SINGLE, msg))
           }
           for (const error of doc.errors) {
+            error.docIndex = docIndex
+            if (docs.length > 1) {
+              error.message = `Document ${docIndex}: ${error.message}`
+            }
             prettifyError(source, lineCounter)(error)
             if (opt.strict || mode === 'valid') return done(error)
             console.error(error)
           }
           for (const warning of doc.warnings) {
+            warning.docIndex = docIndex
+            if (docs.length > 1) {
+              warning.message = `Document ${docIndex}: ${warning.message}`
+            }
             prettifyError(source, lineCounter)(warning)
             console.error(warning)
           }
@@ -157,15 +168,21 @@ export async function cli(
               schema: { enumerable: false }
             })
             console.dir(doc, { depth: null })
-          } else {
+          } else if (doc.errors.length === 0) {
             if (reqDocEnd) console.log('...')
             try {
               indent ||= 2
               const str = doc.toString({ indent })
               console.log(str.endsWith('\n') ? str.slice(0, -1) : str)
             } catch (error) {
-              done(error as Error)
+              const msg = error instanceof Error ? error.message : String(error)
+              console.error(
+                docs.length > 1 ? `Document ${docIndex}: ${msg}` : msg
+              )
+              firstError ??= error as Error
             }
+          } else if (mode === undefined) {
+            firstError ??= doc.errors[0]
           }
           hasDoc = true
           reqDocEnd = !doc.directives?.docEnd
@@ -177,7 +194,7 @@ export async function cli(
         if (mode !== 'valid' && opt.json) {
           console.log(JSON.stringify(opt.single ? data[0] : data, null, indent))
         }
-        done()
+        done(firstError)
       })
       break
     }

@@ -32,133 +32,142 @@ export function stringifyPair(
       key.type === Scalar.BLOCK_FOLDED ||
       key.type === Scalar.BLOCK_LITERAL)
 
-  ctx = {
-    ...ctx,
-    implicitKey: !explicitKey,
-    indent: indent + indentStep
-  }
-  let keyComment = key.comment
-  let keyCommentDone = false
-  let chompKeep = false
-  let str = stringify(
-    key,
-    ctx,
-    () => (keyCommentDone = true),
-    () => (chompKeep = true)
-  )
+  const prevImplicitKey = ctx.implicitKey
+  const prevIndent = ctx.indent
+  const prevIndentAtStart = ctx.indentAtStart
+  const prevForceBlockIndent = ctx.forceBlockIndent
+  ctx.implicitKey = !explicitKey
+  ctx.indent = indent + indentStep
 
-  if (!explicitKey && !ctx.inFlow && str.length > 1024) {
-    if (simpleKeys)
-      throw new Error(
-        'With simple keys, single line scalar must not span more than 1024 characters'
-      )
-    explicitKey = true
-  }
+  try {
+    let keyComment = key.comment
+    let keyCommentDone = false
+    let chompKeep = false
+    let str = stringify(
+      key,
+      ctx,
+      () => (keyCommentDone = true),
+      () => (chompKeep = true)
+    )
 
-  if (ctx.inFlow) {
-    if (value == null) {
-      if (keyCommentDone && onComment) onComment()
-      return str === '' ? '?' : explicitKey ? `? ${str}` : `${str}:`
+    if (!explicitKey && !ctx.inFlow && str.length > 1024) {
+      if (simpleKeys)
+        throw new Error(
+          'With simple keys, single line scalar must not span more than 1024 characters'
+        )
+      explicitKey = true
     }
-  } else if (value == null && explicitKey) {
-    str = `? ${str}`
-    if (keyComment && !keyCommentDone) {
-      str += lineComment(str, ctx.indent, commentString(keyComment))
-    } else if (chompKeep && onChompKeep) onChompKeep()
-    return str
-  }
 
-  if (keyCommentDone) keyComment = null
-  if (explicitKey) {
-    if (keyComment)
-      str += lineComment(str, ctx.indent, commentString(keyComment))
-    str = `? ${str}\n${indent}:`
-  } else {
-    str = `${str}:`
-    if (keyComment)
-      str += lineComment(str, ctx.indent, commentString(keyComment))
-  }
-
-  let vsb, vcb, valueComment
-  if (value) {
-    vsb = !!value.spaceBefore
-    vcb = value.commentBefore
-    valueComment = value.comment
-  } else {
-    vsb = false
-    vcb = null
-    valueComment = null
-  }
-  ctx.implicitKey = false
-  if (!explicitKey && !keyComment && value instanceof Scalar)
-    ctx.indentAtStart = str.length + 1
-  chompKeep = false
-  if (
-    !indentSeq &&
-    indentStep.length >= 2 &&
-    !ctx.inFlow &&
-    !explicitKey &&
-    value instanceof YAMLSeq &&
-    !value.flow &&
-    !value.tag &&
-    !value.anchor
-  ) {
-    // If indentSeq === false, consider '- ' as part of indentation where possible
-    ctx.indent = ctx.indent.substring(2)
-  }
-
-  let valueCommentDone = false
-  const valueStr = stringify(
-    value,
-    ctx,
-    () => (valueCommentDone = true),
-    () => (chompKeep = true)
-  )
-  let ws = ' '
-  if (keyComment || vsb || vcb) {
-    ws = vsb ? '\n' : ''
-    if (vcb) {
-      const cs = commentString(vcb)
-      ws += `\n${indentComment(cs, ctx.indent)}`
-    }
-    if (valueStr === '' && !ctx.inFlow) {
-      if (ws === '\n' && valueComment) ws = '\n\n'
-    } else {
-      ws += `\n${ctx.indent}`
-    }
-  } else if (!explicitKey && isCollection(value)) {
-    const vs0 = valueStr[0]
-    const nl0 = valueStr.indexOf('\n')
-    const hasNewline = nl0 !== -1
-    const flow = ctx.inFlow ?? value.flow ?? value.size === 0
-    if (hasNewline || !flow) {
-      let hasPropsLine = false
-      if (hasNewline && (vs0 === '&' || vs0 === '!')) {
-        let sp0 = valueStr.indexOf(' ')
-        if (
-          vs0 === '&' &&
-          sp0 !== -1 &&
-          sp0 < nl0 &&
-          valueStr[sp0 + 1] === '!'
-        ) {
-          sp0 = valueStr.indexOf(' ', sp0 + 1)
-        }
-        if (sp0 === -1 || nl0 < sp0) hasPropsLine = true
+    if (ctx.inFlow) {
+      if (value == null) {
+        if (keyCommentDone && onComment) onComment()
+        return str === '' ? '?' : explicitKey ? `? ${str}` : `${str}:`
       }
-      if (!hasPropsLine) ws = `\n${ctx.indent}`
+    } else if (value == null && explicitKey) {
+      str = `? ${str}`
+      if (keyComment && !keyCommentDone) {
+        str += lineComment(str, ctx.indent, commentString(keyComment))
+      } else if (chompKeep && onChompKeep) onChompKeep()
+      return str
     }
-  } else if (valueStr === '' || valueStr[0] === '\n') {
-    ws = ''
-  }
-  str += ws + valueStr
 
-  if (ctx.inFlow) {
-    if (valueCommentDone && onComment) onComment()
-  } else if (valueComment && !valueCommentDone) {
-    str += lineComment(str, ctx.indent, commentString(valueComment))
-  } else if (chompKeep && onChompKeep) {
-    onChompKeep()
-  }
+    if (keyCommentDone) keyComment = null
+    if (explicitKey) {
+      if (keyComment)
+        str += lineComment(str, ctx.indent, commentString(keyComment))
+      str = `? ${str}\n${indent}:`
+    } else {
+      str = `${str}:`
+      if (keyComment)
+        str += lineComment(str, ctx.indent, commentString(keyComment))
+    }
 
-  return str
+    let vsb, vcb, valueComment
+    if (value) {
+      vsb = !!value.spaceBefore
+      vcb = value.commentBefore
+      valueComment = value.comment
+    } else {
+      vsb = false
+      vcb = null
+      valueComment = null
+    }
+    ctx.implicitKey = false
+    if (!explicitKey && !keyComment && value instanceof Scalar)
+      ctx.indentAtStart = str.length + 1
+    chompKeep = false
+    if (
+      !indentSeq &&
+      indentStep.length >= 2 &&
+      !ctx.inFlow &&
+      !explicitKey &&
+      value instanceof YAMLSeq &&
+      !value.flow &&
+      !value.tag &&
+      !value.anchor
+    ) {
+      // If indentSeq === false, consider '- ' as part of indentation where possible
+      ctx.indent = ctx.indent.substring(2)
+    }
+
+    let valueCommentDone = false
+    const valueStr = stringify(
+      value,
+      ctx,
+      () => (valueCommentDone = true),
+      () => (chompKeep = true)
+    )
+    let ws = ' '
+    if (keyComment || vsb || vcb) {
+      ws = vsb ? '\n' : ''
+      if (vcb) {
+        const cs = commentString(vcb)
+        ws += `\n${indentComment(cs, ctx.indent)}`
+      }
+      if (valueStr === '' && !ctx.inFlow) {
+        if (ws === '\n' && valueComment) ws = '\n\n'
+      } else {
+        ws += `\n${ctx.indent}`
+      }
+    } else if (!explicitKey && isCollection(value)) {
+      const vs0 = valueStr[0]
+      const nl0 = valueStr.indexOf('\n')
+      const hasNewline = nl0 !== -1
+      const flow = ctx.inFlow ?? value.flow ?? value.size === 0
+      if (hasNewline || !flow) {
+        let hasPropsLine = false
+        if (hasNewline && (vs0 === '&' || vs0 === '!')) {
+          let sp0 = valueStr.indexOf(' ')
+          if (
+            vs0 === '&' &&
+            sp0 !== -1 &&
+            sp0 < nl0 &&
+            valueStr[sp0 + 1] === '!'
+          ) {
+            sp0 = valueStr.indexOf(' ', sp0 + 1)
+          }
+          if (sp0 === -1 || nl0 < sp0) hasPropsLine = true
+        }
+        if (!hasPropsLine) ws = `\n${ctx.indent}`
+      }
+    } else if (valueStr === '' || valueStr[0] === '\n') {
+      ws = ''
+    }
+    str += ws + valueStr
+
+    if (ctx.inFlow) {
+      if (valueCommentDone && onComment) onComment()
+    } else if (valueComment && !valueCommentDone) {
+      str += lineComment(str, ctx.indent, commentString(valueComment))
+    } else if (chompKeep && onChompKeep) {
+      onChompKeep()
+    }
+
+    return str
+  } finally {
+    ctx.implicitKey = prevImplicitKey
+    ctx.indent = prevIndent
+    ctx.indentAtStart = prevIndentAtStart
+    ctx.forceBlockIndent = prevForceBlockIndent
+  }
 }

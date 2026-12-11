@@ -11,7 +11,7 @@ import type {
   SchemaOptions
 } from '../options.ts'
 import type { Token } from '../parse/cst.ts'
-import { composeDoc } from './compose-doc.ts'
+import { checkAliases, composeDoc } from './compose-doc.ts'
 import { resolveEnd } from './resolve-end.ts'
 
 type ErrorSource =
@@ -177,12 +177,15 @@ export class Composer<Value extends DocValue = DocValue> {
         this.atDirectives = true
         break
       case 'document': {
+        const errorCount = this.errors.length
         const doc = composeDoc<Value>(
           this.options,
           this.directives,
           token,
           this.onError
         )
+        if (doc.hasAliases && this.errors.length === errorCount)
+          checkAliases(doc.value, this.onError)
         if (this.atDirectives && !doc.directives.docStart)
           this.onError(
             token,

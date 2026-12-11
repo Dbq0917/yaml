@@ -221,6 +221,14 @@ export type ToJSOptions = {
 
 export type ToStringOptions = {
   /**
+   * When stringifying a document that already contains aliases, expand them
+   * into independent values rather than preserving anchor and alias syntax.
+   *
+   * Default: `false`
+   */
+  aliasDuplicateObjects?: boolean
+
+  /**
    * Use block quote styles for scalar values where applicable.
    * Set to `false` to disable block quotes completely.
    *

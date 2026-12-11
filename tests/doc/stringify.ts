@@ -277,7 +277,7 @@ foo:
     const one = ['one']
     const two = ['two']
     const seq = [one, two, one, one, two]
-    expect(YAML.stringify(seq)).toBe(`- &a1
+    expect(YAML.stringify(seq, { aliasDuplicateObjects: true })).toBe(`- &a1
   - one
 - &a2
   - two
@@ -289,7 +289,7 @@ foo:
   test('further relatives', () => {
     const baz = { a: 1 }
     const seq = [{ foo: { bar: { baz } } }, { fe: { fi: { fo: { baz } } } }]
-    expect(YAML.stringify(seq)).toBe(`- foo:
+    expect(YAML.stringify(seq, { aliasDuplicateObjects: true })).toBe(`- foo:
     bar:
       baz: &a1
         a: 1
@@ -302,8 +302,13 @@ foo:
   test('only match objects', () => {
     const date = new Date('2001-12-15T02:59:43.1Z')
     const seq = ['a', 'a', 1, 1, true, true, date, date]
-    expect(YAML.stringify(seq, { anchorPrefix: 'foo', version: '1.1' }))
-      .toBe(`- a
+    expect(
+      YAML.stringify(seq, {
+        aliasDuplicateObjects: true,
+        anchorPrefix: 'foo',
+        version: '1.1'
+      })
+    ).toBe(`- a
 - a
 - 1
 - 1

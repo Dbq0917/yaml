@@ -23,6 +23,7 @@ export type ErrorCode =
   | 'TAB_AS_INDENT'
   | 'TAG_RESOLVE_FAILED'
   | 'UNEXPECTED_TOKEN'
+  | 'UNRESOLVED_ALIAS'
   | 'BAD_COLLECTION_TYPE'
 
 export type LinePos = { line: number; col: number }
@@ -30,6 +31,8 @@ export type LinePos = { line: number; col: number }
 export class YAMLError extends Error {
   name: 'YAMLParseError' | 'YAMLWarning'
   code: ErrorCode
+  /** One-based index of the document in the parsed stream, if known. */
+  docIndex?: number
   message: string
   pos: [number, number]
   linePos?: [LinePos] | [LinePos, LinePos]

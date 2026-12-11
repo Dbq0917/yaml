@@ -45,11 +45,23 @@ export function parseAllDocuments<Value extends DocValue = DocValue>(
   const composer = new Composer(options)
   const docs = Array.from(composer.compose(parser.parse(source)))
 
-  if (prettyErrors && lineCounter)
-    for (const doc of docs) {
-      doc.errors.forEach(prettifyError(source, lineCounter))
+  docs.forEach((doc, i) => {
+    for (const error of doc.errors) error.docIndex = i + 1
+    for (const warning of doc.warnings) warning.docIndex = i + 1
+    if (prettyErrors && lineCounter) {
+      doc.errors.forEach(error => {
+        if (
+          docs.length > 1 &&
+          error.code === 'UNRESOLVED_ALIAS' &&
+          !error.message.startsWith('Document ')
+        ) {
+          error.message = `Document ${i + 1}: ${error.message}`
+        }
+        prettifyError(source, lineCounter)(error)
+      })
       doc.warnings.forEach(prettifyError(source, lineCounter))
     }
+  })
 
   type DocType = Document.Parsed<Value>
   if (docs.length > 0) return docs as DocType[]
@@ -94,6 +106,8 @@ export function parseDocument<Value extends DocValue = DocValue>(
     doc.errors.forEach(prettifyError(source, lineCounter))
     doc.warnings.forEach(prettifyError(source, lineCounter))
   }
+  for (const error of doc.errors) error.docIndex ??= 1
+  for (const warning of doc.warnings) warning.docIndex ??= 1
   return doc
 }
 
@@ -201,10 +215,19 @@ export function stringify(
     const indent = Math.round(options)
     options = indent < 1 ? undefined : indent > 8 ? { indent: 8 } : { indent }
   }
+  if (value instanceof Document && !_replacer) return value.toString(options)
+  if (options === undefined) {
+    options = { aliasDuplicateObjects: false }
+  } else if (
+    typeof options === 'object' &&
+    options !== null &&
+    !('aliasDuplicateObjects' in options)
+  ) {
+    options = { ...options, aliasDuplicateObjects: false }
+  }
   if (value === undefined) {
     const { keepUndefined } = options ?? (replacer as CreateNodeOptions) ?? {}
     if (!keepUndefined) return undefined
   }
-  if (value instanceof Document && !_replacer) return value.toString(options)
   return new Document(value, _replacer, options).toString(options)
 }

@@ -329,7 +329,7 @@ describe('circular references', () => {
     const one = ['one']
     const two = ['two']
     const seq = [one, two, one, one, two]
-    const doc = new Document(seq)
+    const doc = new Document(seq, { aliasDuplicateObjects: true })
     expect(doc.value).toMatchObject([
       [{ value: 'one' }],
       [{ value: 'two' }],

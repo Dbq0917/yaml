@@ -47,6 +47,7 @@ To identify errors for special handling, you should primarily use `code` to diff
 | `TAB_AS_INDENT`          | Only spaces are allowed as indentation.                                                                                                                                      |
 | `TAG_RESOLVE_FAILED`     | Something went wrong when resolving a node's tag with the current schema.                                                                                                    |
 | `UNEXPECTED_TOKEN`       | A token was encountered in a place where it wasn't expected.                                                                                                                 |
+| `UNRESOLVED_ALIAS`       | An alias refers to an anchor that has not been defined before it in the document.                                                                                            |
 
 ## Silencing Errors and Warnings
 

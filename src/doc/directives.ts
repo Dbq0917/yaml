@@ -176,7 +176,9 @@ export class Directives {
       ? [`%YAML ${this.yaml.version || '1.2'}`]
       : []
 
-    const tagEntries = Object.entries(this.tags)
+    const tagEntries = Object.entries(this.tags).filter(
+      ([handle, prefix]) => handle !== '!!' || prefix !== 'tag:yaml.org,2002:'
+    )
 
     let tagNames: string[]
     if (doc && tagEntries.length > 0) {
@@ -188,7 +190,6 @@ export class Directives {
     } else tagNames = []
 
     for (const [handle, prefix] of tagEntries) {
-      if (handle === '!!' && prefix === 'tag:yaml.org,2002:') continue
       if (!doc || tagNames.some(tn => tn.startsWith(prefix)))
         lines.push(`%TAG ${handle} ${prefix}`)
     }

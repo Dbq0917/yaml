@@ -153,6 +153,8 @@ For a representation consisting only of JSON values, use **`toJSON()`**.
 To stringify a document as YAML, use **`toString(options = {})`**.
 This will also be called by `String(doc)` (with no options).
 This method will throw if the `errors` array is not empty.
+Set `aliasDuplicateObjects: false` to expand any aliases in the document into
+independent values in the output.
 See [Options](#options) for more information on the optional parameter.
 
 ## Stream Directives

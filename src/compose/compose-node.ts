@@ -15,6 +15,7 @@ export interface ComposeContext {
   atKey: boolean
   atRoot: boolean
   directives: Directives
+  hasAlias: boolean
   options: Readonly<Required<Omit<ParseOptions, 'lineCounter'>>>
   schema: Readonly<Schema>
 }
@@ -46,6 +47,7 @@ export function composeNode(
   let isSrcToken = true
   switch (token.type) {
     case 'alias':
+      ctx.hasAlias = true
       node = composeAlias(ctx, token, onError)
       if (anchor || tag)
         onError(

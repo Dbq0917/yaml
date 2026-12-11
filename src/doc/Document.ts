@@ -53,6 +53,9 @@ export class Document<Value extends DocValue = DocValue> {
   /** Errors encountered during parsing. */
   errors: YAMLError[] = []
 
+  /** @internal Whether the parsed document contains any alias nodes. */
+  declare hasAliases?: boolean
+
   options: Required<
     Omit<
       ParseOptions & DocumentOptions,
@@ -126,7 +129,11 @@ export class Document<Value extends DocValue = DocValue> {
     } else this.directives = new Directives({ version })
     this.setSchema(version, options)
 
-    this.value = this.createNode(value, replacer, options) as Value
+    const createOptions =
+      options && 'aliasDuplicateObjects' in options
+        ? options
+        : { ...options, aliasDuplicateObjects: false }
+    this.value = this.createNode(value, replacer, createOptions) as Value
   }
 
   /**
@@ -360,6 +367,10 @@ export class Document<Value extends DocValue = DocValue> {
 
   /** A plain JavaScript representation of the document `value`. */
   toJS(opt: ToJSOptions = {}): any {
+    const aliasError = this.errors.find(
+      error => error.code === 'UNRESOLVED_ALIAS'
+    )
+    if (aliasError) throw aliasError
     const ctx = new ToJSContext(opt)
     const res = this.value.toJS(this, ctx)
     if (typeof opt.onAnchor === 'function') {
@@ -380,14 +391,22 @@ export class Document<Value extends DocValue = DocValue> {
 
   /** A YAML representation of the document. */
   toString(options: ToStringOptions = {}): string {
-    if (this.errors.length > 0)
-      throw new Error('Document with errors cannot be stringified')
+    if (this.errors.length > 0) throw this.errors[0]
     if (
       'indent' in options &&
       (!Number.isInteger(options.indent) || Number(options.indent) <= 0)
     ) {
       const s = JSON.stringify(options.indent)
       throw new Error(`"indent" option must be a positive integer, not ${s}`)
+    }
+    if (options.aliasDuplicateObjects === false && this.hasAliases) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { aliasDuplicateObjects, ...toStringOptions } = options
+      const value = this.toJS({ maxAliasCount: -1 })
+      return new Document(value, {
+        aliasDuplicateObjects: false,
+        schema: this.schema
+      }).toString(toStringOptions)
     }
     return stringifyDocument(this, options)
   }

@@ -1,11 +1,13 @@
 import type { Directives } from '../doc/directives.ts'
 import { Document, type DocValue } from '../doc/Document.ts'
+import { Alias } from '../nodes/Alias.ts'
 import type {
   DocumentOptions,
   ParseOptions,
   SchemaOptions
 } from '../options.ts'
 import type * as CST from '../parse/cst.ts'
+import { visit } from '../visit.ts'
 import {
   type ComposeContext,
   composeEmptyNode,
@@ -27,6 +29,7 @@ export function composeDoc<Value extends DocValue = DocValue>(
     atKey: false,
     atRoot: true,
     directives: doc.directives,
+    hasAlias: false,
     options: doc.options,
     schema: doc.schema
   }
@@ -54,10 +57,32 @@ export function composeDoc<Value extends DocValue = DocValue>(
   doc.value = value
     ? (composeNode(ctx, value, props, onError) as Value)
     : (composeEmptyNode(ctx, props.end, start, null, props, onError) as Value)
+  Object.defineProperty(doc, 'hasAliases', { value: ctx.hasAlias })
 
   const contentEnd = doc.value.range![2]
   const re = resolveEnd(end, contentEnd, false, onError)
   if (re.comment) doc.comment = re.comment
   doc.range = [offset, contentEnd, re.offset]
   return doc
+}
+
+export function checkAliases(
+  value: DocValue,
+  onError: ComposeErrorHandler
+): void {
+  const anchors = new Set<string>()
+  visit(value, (_key, node) => {
+    if (node instanceof Alias) {
+      if (
+        node.source !== '' &&
+        !node.source.endsWith(':') &&
+        !anchors.has(node.source)
+      ) {
+        const msg = `Unresolved alias (the anchor must be set before the alias): ${node.source}`
+        onError(node.range ?? node.srcToken ?? 0, 'UNRESOLVED_ALIAS', msg)
+      }
+    } else if (node && 'anchor' in node && node.anchor) {
+      anchors.add(node.anchor)
+    }
+  })
 }

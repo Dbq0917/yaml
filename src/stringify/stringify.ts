@@ -29,6 +29,7 @@ export type StringifyContext = {
 }
 
 const defaultStringifyOptions = {
+  aliasDuplicateObjects: false,
   blockQuote: true,
   commentString: stringifyComment,
   defaultKeyType: null,
